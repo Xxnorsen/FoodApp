@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -207,6 +208,7 @@ const PasswordGuide = ({ password }: { password: string }) => {
 };
 
 export default function SignUpScreen() {
+  const router = useRouter();
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -280,7 +282,9 @@ export default function SignUpScreen() {
     setErrors(newErrors);
 
     if (Object.keys(newErrors).length === 0) {
-      Alert.alert("Welcome!", "Your account has been created successfully!");
+      Alert.alert("Welcome!", "Your account has been created successfully!", [
+        { text: "Let's go!", onPress: () => router.replace("/(tabs)") },
+      ]);
     }
   };
 
