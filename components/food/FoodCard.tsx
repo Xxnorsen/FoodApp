@@ -1,22 +1,30 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useDispatch, useSelector } from "react-redux";
 import { AppDispatch, RootState } from "../../store";
-import { FoodItem, toggleFavorite } from "../../store/foodSlice";
+import { addToCart, FoodItem, toggleFavorite } from "../../store/foodSlice";
 
 export default function FoodCard({ item }: { item: FoodItem }) {
   const dispatch = useDispatch<AppDispatch>();
+  const router = useRouter();
   const favorites = useSelector((state: RootState) => state.food.favorites);
   const isFav = favorites.includes(item.id);
 
   return (
-    <View style={styles.card}>
+    <Pressable
+      style={styles.card}
+      onPress={() => router.push(`/food/${item.id}` as any)}
+    >
       <View style={styles.imageWrap}>
         <Image source={item.image} style={styles.image} contentFit="cover" />
         <TouchableOpacity
           style={styles.favBtn}
-          onPress={() => dispatch(toggleFavorite(item.id))}
+          onPress={(e) => {
+            e.stopPropagation();
+            dispatch(toggleFavorite(item.id));
+          }}
           activeOpacity={0.8}
         >
           <Ionicons
@@ -26,7 +34,7 @@ export default function FoodCard({ item }: { item: FoodItem }) {
           />
         </TouchableOpacity>
         <View style={styles.categoryBadge}>
-          <Image source={item.categoryIcon} style={styles.categoryIcon} />
+          <Image source={item.categoryIcon} style={styles.categoryIcon} contentFit="contain" />
         </View>
       </View>
 
@@ -51,12 +59,20 @@ export default function FoodCard({ item }: { item: FoodItem }) {
               {item.restaurant}
             </Text>
           </View>
-          <TouchableOpacity style={styles.orderBtn} activeOpacity={0.8}>
-            <Text style={styles.orderText}>Order</Text>
+          <TouchableOpacity
+            style={styles.orderBtn}
+            activeOpacity={0.8}
+            onPress={(e) => {
+              e.stopPropagation();
+              dispatch(addToCart(item.id));
+            }}
+          >
+            <Ionicons name="add" size={14} color="#fff" />
+            <Text style={styles.orderText}>Add</Text>
           </TouchableOpacity>
         </View>
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -73,14 +89,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 8,
   },
-  imageWrap: {
-    height: 180,
-    position: "relative",
-  },
-  image: {
-    width: "100%",
-    height: "100%",
-  },
+  imageWrap: { height: 180, position: "relative" },
+  image: { width: "100%", height: "100%" },
   favBtn: {
     position: "absolute",
     top: 10,
@@ -101,14 +111,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  categoryIcon: {
-    width: 22,
-    height: 22,
-    resizeMode: "contain",
-  },
-  body: {
-    padding: 14,
-  },
+  categoryIcon: { width: 22, height: 22 },
+  body: { padding: 14 },
   row: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -122,52 +126,21 @@ const styles = StyleSheet.create({
     flex: 1,
     marginRight: 8,
   },
-  price: {
-    fontSize: 16,
-    fontWeight: "800",
-    color: "#228b22",
-  },
-  description: {
-    fontSize: 12,
-    color: "#7f8c8d",
-    lineHeight: 18,
-    marginBottom: 12,
-  },
-  footer: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  ratingRow: {
+  price: { fontSize: 16, fontWeight: "800", color: "#4CAF50" },
+  description: { fontSize: 12, color: "#7f8c8d", lineHeight: 18, marginBottom: 12 },
+  footer: { flexDirection: "row", alignItems: "center", gap: 8 },
+  ratingRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+  rating: { fontSize: 12, fontWeight: "700", color: "#2c3e50" },
+  restaurantRow: { flexDirection: "row", alignItems: "center", gap: 4, flex: 1 },
+  restaurant: { fontSize: 11, color: "#999", flex: 1 },
+  orderBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 3,
-  },
-  rating: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: "#2c3e50",
-  },
-  restaurantRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    flex: 1,
-  },
-  restaurant: {
-    fontSize: 11,
-    color: "#999",
-    flex: 1,
-  },
-  orderBtn: {
-    backgroundColor: "#228b22",
-    paddingHorizontal: 16,
+    backgroundColor: "#4CAF50",
+    paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
   },
-  orderText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "700",
-  },
+  orderText: { color: "#fff", fontSize: 12, fontWeight: "800" },
 });

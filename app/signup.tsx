@@ -7,6 +7,7 @@ import {
   Animated,
   Image,
   Keyboard,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,6 +16,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { useDispatch, useSelector } from "react-redux";
+import { RootState } from "@/store";
+import { clearError, register } from "@/store/authSlice";
 
 const IMAGES = [
   require("../assets/healthy-food4.png"),
@@ -55,12 +59,12 @@ const useAnimations = () => {
       Animated.timing(fade, {
         toValue: 1,
         duration: 1200,
-        useNativeDriver: false,
+        useNativeDriver: true,
       }),
       Animated.timing(slide, {
         toValue: 0,
         duration: 1000,
-        useNativeDriver: false,
+        useNativeDriver: true,
       }),
     ]).start();
   }, [fade, slide]);
@@ -70,28 +74,50 @@ const useAnimations = () => {
 
 const useImageAnimation = (images: any[]) => {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const fade = useRef(new Animated.Value(1)).current;
+  const opacity = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(1.15)).current;
 
   useEffect(() => {
+    Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 800,
+        useNativeDriver: true,
+      }),
+      Animated.timing(scale, {
+        toValue: 1,
+        duration: 4000,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
     const interval = setInterval(() => {
-      Animated.timing(fade, {
+      Animated.timing(opacity, {
         toValue: 0,
         duration: 500,
-        useNativeDriver: false,
+        useNativeDriver: true,
       }).start(() => {
         setCurrentIndex((prev) => (prev + 1) % images.length);
-        Animated.timing(fade, {
-          toValue: 1,
-          duration: 500,
-          useNativeDriver: false,
-        }).start();
+        scale.setValue(1.15);
+        Animated.parallel([
+          Animated.timing(opacity, {
+            toValue: 1,
+            duration: 500,
+            useNativeDriver: true,
+          }),
+          Animated.timing(scale, {
+            toValue: 1,
+            duration: 4000,
+            useNativeDriver: true,
+          }),
+        ]).start();
       });
-    }, 3000);
+    }, 3500);
 
     return () => clearInterval(interval);
-  }, [fade, images.length]);
+  }, [opacity, scale, images.length]);
 
-  return { currentImage: images[currentIndex], imageFade: fade };
+  return { currentImage: images[currentIndex], imageFade: opacity, imageScale: scale };
 };
 
 const InputField = ({
@@ -149,15 +175,22 @@ const InputField = ({
 const HeroSection = ({
   currentImage,
   imageFade,
+  imageScale,
   onPress,
 }: {
   currentImage: any;
   imageFade: Animated.Value;
+  imageScale: Animated.Value;
   onPress: () => void;
 }) => (
   <Pressable onPress={onPress}>
     <View style={styles.hero}>
-      <Animated.View style={[styles.imgWrap, { opacity: imageFade }]}>
+      <Animated.View
+        style={[
+          styles.imgWrap,
+          { opacity: imageFade, transform: [{ scale: imageScale }] },
+        ]}
+      >
         <Image source={currentImage} style={styles.img} resizeMode="cover" />
       </Animated.View>
       <View style={styles.overlay}>
@@ -171,7 +204,7 @@ const HeroSection = ({
 const LocationFeature = () => (
   <View style={styles.loc}>
     <View style={styles.locIcon}>
-      <Ionicons name="location" size={16} color="#228b22" />
+      <Ionicons name="location" size={16} color="#4CAF50" />
     </View>
     <View style={styles.locContent}>
       <Text style={styles.locTitle}>Always Fresh</Text>
@@ -196,7 +229,7 @@ const PasswordGuide = ({ password }: { password: string }) => {
           <Ionicons
             name={check.passed ? "checkmark-circle" : "ellipse-outline"}
             size={16}
-            color={check.passed ? "#228b22" : "#ccc"}
+            color={check.passed ? "#4CAF50" : "#ccc"}
           />
           <Text style={[styles.guideText, check.passed && styles.guidePassed]}>
             {check.label}
@@ -209,6 +242,8 @@ const PasswordGuide = ({ password }: { password: string }) => {
 
 export default function SignUpScreen() {
   const router = useRouter();
+  const dispatch = useDispatch();
+  const authError = useSelector((state: RootState) => state.auth.error);
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -222,7 +257,7 @@ export default function SignUpScreen() {
   }>({});
   const scrollRef = useRef<ScrollView>(null);
   const { fadeAnimation, slideAnimation } = useAnimations();
-  const { currentImage, imageFade } = useImageAnimation(IMAGES);
+  const { currentImage, imageFade, imageScale } = useImageAnimation(IMAGES);
 
   const updateField = (field: string, value: string) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -282,11 +317,22 @@ export default function SignUpScreen() {
     setErrors(newErrors);
 
     if (Object.keys(newErrors).length === 0) {
-      Alert.alert("Welcome!", "Your account has been created successfully!", [
-        { text: "Let's go!", onPress: () => router.replace("/(tabs)") },
-      ]);
+      dispatch(clearError());
+      dispatch(register({ email, password }));
     }
   };
+
+  useEffect(() => {
+    if (!authError) return;
+    if (Platform.OS === "web") {
+      window.alert(`Sign up failed: ${authError}`);
+      dispatch(clearError());
+    } else {
+      Alert.alert("Sign up failed", authError, [
+        { text: "OK", onPress: () => dispatch(clearError()) },
+      ]);
+    }
+  }, [authError, dispatch]);
 
   return (
     <View style={styles.container}>
@@ -298,21 +344,21 @@ export default function SignUpScreen() {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Pressable style={styles.flex} onPress={() => Keyboard.dismiss()}>
-          <HeroSection
-            currentImage={currentImage}
-            imageFade={imageFade}
-            onPress={() => Keyboard.dismiss()}
-          />
-          <Animated.View
-            style={[
-              styles.form,
-              {
-                opacity: fadeAnimation,
-                transform: [{ translateY: slideAnimation }],
-              },
-            ]}
-          >
+        <HeroSection
+          currentImage={currentImage}
+          imageFade={imageFade}
+          imageScale={imageScale}
+          onPress={() => Keyboard.dismiss()}
+        />
+        <Animated.View
+          style={[
+            styles.form,
+            {
+              opacity: fadeAnimation,
+              transform: [{ translateY: slideAnimation }],
+            },
+          ]}
+        >
             <Text style={styles.title}>Sign Up</Text>
             <Text style={styles.subtitle}>Join us today</Text>
             <LocationFeature />
@@ -341,22 +387,18 @@ export default function SignUpScreen() {
               <Ionicons
                 name="leaf"
                 size={16}
-                color="white"
+                color="#fff"
                 style={styles.btnIcon}
               />
               <Text style={styles.btnText}>Get Started</Text>
             </TouchableOpacity>
             <Text style={styles.signIn}>
               Have an account?{" "}
-              <Text
-                style={styles.link}
-                onPress={() => Alert.alert("Sign In", "Coming soon!")}
-              >
+              <Text style={styles.link} onPress={() => router.replace("/login")}>
                 Log in
               </Text>
             </Text>
-          </Animated.View>
-        </Pressable>
+        </Animated.View>
       </ScrollView>
     </View>
   );
@@ -395,7 +437,7 @@ const styles = StyleSheet.create({
   },
   inputs: { marginBottom: 20 },
   btn: {
-    backgroundColor: "#228b22",
+    backgroundColor: "#4CAF50",
     padding: 14,
     borderRadius: 12,
     alignItems: "center",
@@ -404,9 +446,9 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   btnIcon: { marginRight: 6 },
-  btnText: { color: "white", fontSize: 14, fontWeight: "700" },
+  btnText: { color: "#fff", fontSize: 14, fontWeight: "800" },
   signIn: { textAlign: "center", color: "#95a5a6", fontSize: 11 },
-  link: { color: "#228b22", fontWeight: "700" },
+  link: { color: "#4CAF50", fontWeight: "700" },
   hero: { height: 280, position: "relative" },
   imgWrap: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 },
   img: {
@@ -454,11 +496,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     marginBottom: 20,
-    backgroundColor: "#f0f8f0",
+    backgroundColor: "#E8F5E9",
     padding: 12,
     borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#e8f5e8",
+    borderColor: "#E8F5E9",
   },
   locIcon: {
     width: 30,
@@ -478,7 +520,7 @@ const styles = StyleSheet.create({
   locTitle: {
     fontSize: 13,
     fontWeight: "700",
-    color: "#228b22",
+    color: "#4CAF50",
     marginBottom: 2,
   },
   locText: { color: "#666", fontSize: 11, fontWeight: "500" },
@@ -500,7 +542,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 4,
   },
   focused: {
-    borderColor: "#228b22",
+    borderColor: "#4CAF50",
     backgroundColor: "#FFFFFF",
     borderWidth: 2,
   },
@@ -532,7 +574,7 @@ const styles = StyleSheet.create({
     marginTop: 8,
     marginBottom: 16,
     borderLeftWidth: 4,
-    borderLeftColor: "#228b22",
+    borderLeftColor: "#4CAF50",
   },
   guideTitle: {
     fontSize: 12,
@@ -552,7 +594,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   guidePassed: {
-    color: "#228b22",
+    color: "#4CAF50",
     fontWeight: "600",
   },
 });
